@@ -89,7 +89,7 @@ scripts/           # setup-db.sh, deploy.sh
 - Аудит-журнал (`audit_logs`), сканирование секретов в CI (gitleaks), `npm audit` в CI.
 - Проверка целей сканирования: allowlist + обязательное подтверждение; приватные адреса помечаются.
 
-Дополнительно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/ROADMAP.md](docs/ROADMAP.md).
+Дополнительно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/BILLING.md](docs/BILLING.md) (BYOK, подписки, бесплатный tier), [docs/SECURITY.md](docs/SECURITY.md), [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Лицензия
 

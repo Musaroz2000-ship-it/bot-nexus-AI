@@ -7,7 +7,8 @@ export interface NexusSessionData {
     | 'dev_generate'
     | 'dev_project'
     | 'memory_save'
-    | 'memory_search';
+    | 'memory_search'
+    | 'settings_key';
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   data: Record<string, string>;
 }

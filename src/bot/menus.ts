@@ -83,9 +83,23 @@ export function settingsMenu(): InlineKeyboard {
     .row()
     .text('👨‍💻 Модель DEV', 'settings:model:dev')
     .row()
+    .text('🔑 Мой API-ключ', 'settings:key')
+    .text('💳 Подписка', 'settings:sub')
+    .row()
     .text('📈 Расходы за месяц', 'settings:usage')
     .row()
     .text('⬅️ Главное меню', 'menu:main');
+}
+
+export function apiKeyMenu(hasKey: boolean): InlineKeyboard {
+  const keyboard = new InlineKeyboard();
+  if (hasKey) {
+    keyboard.text('🗑 Удалить ключ', 'settings:key_del').row();
+  } else {
+    keyboard.text('➕ Добавить ключ', 'settings:key_add').row();
+  }
+  keyboard.text('⬅️ Настройки', 'menu:settings');
+  return keyboard;
 }
 
 export function confirmKeyboard(taskId: string, kind: string): InlineKeyboard {

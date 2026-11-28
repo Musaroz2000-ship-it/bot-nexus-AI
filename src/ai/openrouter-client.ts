@@ -83,6 +83,14 @@ export class OpenRouterClient {
     return this.apiKey.length > 0 && !this.apiKey.startsWith('put-');
   }
 
+  public withKey(apiKey: string): OpenRouterClient {
+    return new OpenRouterClient({
+      baseUrl: this.baseUrl,
+      apiKey,
+      usageSink: this.usageSink,
+    });
+  }
+
   public async chat(options: ChatOptions): Promise<ChatResult> {
     if (!this.configured) {
       throw new UpstreamError(

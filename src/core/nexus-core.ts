@@ -16,6 +16,8 @@ import { DevModule } from '../modules/dev/index.js';
 import { CyberModule } from '../modules/cyber/index.js';
 import { AgentModule } from '../modules/agent/index.js';
 import { ChatService } from '../services/chat-service.js';
+import { loadUserAccess, resolveModuleModel, type UserAccess } from '../services/user-access.js';
+import type { AiUserModule } from '../ai/model-registry.js';
 
 const log = childLogger('core');
 
@@ -79,9 +81,33 @@ export class NexusCore {
   }
 
   public isUserAllowed(telegramId: string): boolean {
+    if (this.isUserAdmin(telegramId)) return true;
     const allowed = allowedTelegramIds(this.env);
     if (allowed.size === 0) return true;
-    return allowed.has(telegramId);
+    if (allowed.has(telegramId)) return true;
+    return this.env.TELEGRAM_OPEN_ACCESS;
+  }
+
+  public async aiForUser(
+    userId: bigint,
+    module: AiUserModule,
+  ): Promise<{ client: OpenRouterClient; model: string; access: UserAccess }> {
+    const access = await loadUserAccess(this.prisma, this.env, userId);
+    const chosen =
+      module === 'chat'
+        ? access.chatModel
+        : module === 'agent'
+          ? access.agentModel
+          : access.devModel;
+    const envDefault =
+      module === 'chat'
+        ? this.env.OPENROUTER_CHAT_MODEL
+        : module === 'agent'
+          ? this.env.OPENROUTER_AGENT_MODEL
+          : this.env.OPENROUTER_DEV_MODEL;
+    const model = resolveModuleModel(access, module, chosen, envDefault);
+    const client = access.ownKey ? this.ai.withKey(access.ownKey) : this.ai;
+    return { client, model, access };
   }
 
   public isUserAdmin(telegramId: string): boolean {
