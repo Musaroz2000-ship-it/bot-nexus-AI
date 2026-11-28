@@ -1,5 +1,5 @@
-declare module "archiver" {
-  import { Transform } from "node:stream";
+declare module 'archiver' {
+  import { Transform } from 'node:stream';
 
   export interface ArchiverOptions {
     zlib?: { level?: number };
@@ -21,10 +21,10 @@ declare module "archiver" {
     finalize(): Promise<void>;
     pointer(): number;
     abort(): Promise<boolean>;
-    on(event: "error", listener: (error: Error) => void): this;
-    on(event: "warning", listener: (error: Error & { code?: string }) => void): this;
-    on(event: "entry", listener: (entry: { name: string }) => void): this;
-    on(event: "progress", listener: (progress: Record<string, unknown>) => void): this;
+    on(event: 'error', listener: (error: Error) => void): this;
+    on(event: 'warning', listener: (error: Error & { code?: string }) => void): this;
+    on(event: 'entry', listener: (entry: { name: string }) => void): this;
+    on(event: 'progress', listener: (progress: Record<string, unknown>) => void): this;
     on(event: string, listener: (...args: unknown[]) => void): this;
   }
 

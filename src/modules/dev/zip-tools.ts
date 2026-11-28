@@ -1,7 +1,7 @@
-import { ZipArchive } from "archiver";
-import { createWriteStream } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
-import path from "node:path";
+import { ZipArchive } from 'archiver';
+import { createWriteStream } from 'node:fs';
+import { readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
 
 export async function zipDirectory(sourceDir: string, outputFile: string): Promise<number> {
   await stat(sourceDir);
@@ -11,18 +11,18 @@ export async function zipDirectory(sourceDir: string, outputFile: string): Promi
   const archive = new ZipArchive({ zlib: { level: 9 } });
 
   const closed = new Promise<number>((resolve, reject) => {
-    output.on("close", () => resolve(archive.pointer()));
-    output.on("error", (error) => reject(error));
-    archive.on("error", (error) => reject(error));
-    archive.on("warning", (error) => {
-      if (error.code !== "ENOENT") reject(error);
+    output.on('close', () => resolve(archive.pointer()));
+    output.on('error', (error) => reject(error));
+    archive.on('error', (error) => reject(error));
+    archive.on('warning', (error) => {
+      if (error.code !== 'ENOENT') reject(error);
     });
   });
 
   archive.pipe(output);
 
   for (const entry of entries) {
-    if (entry.name === "node_modules" || entry.name === ".git") continue;
+    if (entry.name === 'node_modules' || entry.name === '.git') continue;
     const full = path.join(sourceDir, entry.name);
     if (entry.isDirectory()) {
       archive.directory(full, entry.name);
