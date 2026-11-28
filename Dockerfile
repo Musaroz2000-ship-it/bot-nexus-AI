@@ -33,10 +33,10 @@ RUN npx prisma generate
 COPY --from=builder /app/dist ./dist
 COPY scripts ./scripts
 
-RUN groupadd -g 1000 nexus && useradd -u 1000 -g nexus -m nexus \
-    && mkdir -p /app/data/projects && chown -R nexus:nexus /app
+# node:22-slim ships a non-root user `node` (uid/gid 1000) — reuse it
+RUN mkdir -p /app/data/projects && chown -R node:node /app
 
-USER nexus
+USER node
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD curl -fsS http://127.0.0.1:3000/health || exit 1
