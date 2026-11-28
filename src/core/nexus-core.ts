@@ -8,6 +8,7 @@ import { AuditLog } from '../security/audit.js';
 import { RateLimiter } from '../security/rate-limiter.js';
 import { connectRedis } from '../database/redis.js';
 import { connectPrisma, disconnectPrisma } from '../database/prisma.js';
+import { bootstrapDatabase } from '../database/bootstrap.js';
 import { disconnectRedis } from '../database/redis.js';
 import { childLogger } from '../utils/logger.js';
 import { MemoryModule } from '../modules/memory/index.js';
@@ -42,6 +43,10 @@ export class NexusCore {
 
   public async start(): Promise<this> {
     this.prisma = await connectPrisma();
+
+    if (this.env.AUTO_DB_PUSH) {
+      await bootstrapDatabase(this.prisma);
+    }
 
     const redis = await connectRedis(this.env.REDIS_URL);
     this.usage = new UsageTracker(this.prisma);
