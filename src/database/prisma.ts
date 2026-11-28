@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../../generated/prisma/index.js';
 import { ConfigurationError, ValidationError } from '../utils/errors.js';
 import { childLogger } from '../utils/logger.js';
 
@@ -10,7 +10,7 @@ let prismaInstance: PrismaClient | null = null;
 export async function getPrisma(): Promise<PrismaClient> {
   if (prismaInstance) return prismaInstance;
   try {
-    const { PrismaClient } = await import('@prisma/client');
+    const { PrismaClient } = await import('../../generated/prisma/index.js');
     prismaInstance = new PrismaClient({
       log: ['warn', 'error'],
     });

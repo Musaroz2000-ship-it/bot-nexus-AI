@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../../../generated/prisma/index.js';
 import type { NexusCore } from '../../core/nexus-core.js';
 import type { ChatMessage } from '../../ai/openrouter-client.js';
 import { buildPlan, type AgentPlan, type PlanStep } from './planner.js';

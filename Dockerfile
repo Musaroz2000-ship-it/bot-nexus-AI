@@ -10,6 +10,7 @@ RUN apt-get update \
 
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
+COPY generated ./generated
 RUN npm ci
 
 COPY tsconfig.json ./
@@ -28,6 +29,7 @@ RUN apt-get update \
 
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
+COPY generated ./generated
 RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist

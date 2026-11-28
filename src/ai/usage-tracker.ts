@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../../generated/prisma/index.js';
 import type { UsageSink } from './openrouter-client.js';
 import { tokenLimitPerUser } from '../config/tokens.js';
 

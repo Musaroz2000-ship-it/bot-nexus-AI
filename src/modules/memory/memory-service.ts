@@ -1,4 +1,4 @@
-import type { PrismaClient, MemoryEntry } from '@prisma/client';
+import type { PrismaClient, MemoryEntry } from '../../../generated/prisma/index.js';
 import type { OpenRouterClient } from '../../ai/openrouter-client.js';
 import { assertUserId } from '../../database/prisma.js';
 import { ValidationError } from '../../utils/errors.js';

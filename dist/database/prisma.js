@@ -7,7 +7,7 @@ export async function getPrisma() {
     if (prismaInstance)
         return prismaInstance;
     try {
-        const { PrismaClient } = await import('@prisma/client');
+        const { PrismaClient } = await import('../../generated/prisma/index.js');
         prismaInstance = new PrismaClient({
             log: ['warn', 'error'],
         });

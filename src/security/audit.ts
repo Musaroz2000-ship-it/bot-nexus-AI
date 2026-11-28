@@ -1,4 +1,4 @@
-import type { PrismaClient, Prisma } from '@prisma/client';
+import type { PrismaClient, Prisma } from '../../generated/prisma/index.js';
 import { childLogger } from '../utils/logger.js';
 
 const log = childLogger('audit');
