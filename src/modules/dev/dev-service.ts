@@ -39,7 +39,7 @@ export class DevService {
   public async generateCode(
     input: GenerateCodeInput,
   ): Promise<{ files: Array<{ name: string; content: string }>; explanation: string }> {
-    const model = await this.resolveModel(input.userId, 'dev');
+    const { client, model } = await this.core.aiForUser(input.userId, 'dev');
     const contextBlock =
       input.contextFiles && input.contextFiles.length > 0
         ? `\n\nExisting files:\n${input.contextFiles
@@ -58,7 +58,7 @@ Task: ${sanitizeUntrusted(input.task)}${contextBlock}`,
       },
     ];
 
-    const response = await this.core.ai.chat({
+    const response = await client.chat({
       model,
       messages,
       jsonMode: true,
@@ -75,12 +75,12 @@ Task: ${sanitizeUntrusted(input.task)}${contextBlock}`,
     files: Array<{ name: string; content: string }>,
     goal: string,
   ): Promise<CodeReviewResult> {
-    const model = await this.resolveModel(userId, 'dev');
+    const { client, model } = await this.core.aiForUser(userId, 'dev');
     const codeBlock = files
       .map((f) => `--- ${f.name} ---\n${sanitizeUntrusted(f.content.slice(0, 6000))}`)
       .join('\n');
 
-    const response = await this.core.ai.chat({
+    const response = await client.chat({
       model,
       messages: [
         {
@@ -118,12 +118,12 @@ ${codeBlock}`,
     files: Array<{ name: string; content: string }>,
     projectName: string,
   ): Promise<string> {
-    const model = await this.resolveModel(userId, 'dev');
+    const { client, model } = await this.core.aiForUser(userId, 'dev');
     const codeBlock = files
       .map((f) => `--- ${f.name} ---\n${sanitizeUntrusted(f.content.slice(0, 4000))}`)
       .join('\n');
 
-    const response = await this.core.ai.chat({
+    const response = await client.chat({
       model,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
@@ -140,18 +140,6 @@ ${codeBlock}`,
       maxTokens: 2048,
     });
     return response.content;
-  }
-
-  private async resolveModel(userId: bigint, module: 'dev' | 'chat'): Promise<string> {
-    const settings = await this.core.prisma.userSettings.findUnique({
-      where: { userId },
-    });
-    const defaults = {
-      dev: this.core.env.OPENROUTER_DEV_MODEL,
-      chat: this.core.env.OPENROUTER_CHAT_MODEL,
-    };
-    if (module === 'dev') return settings?.devModel ?? defaults.dev;
-    return settings?.chatModel ?? defaults.chat;
   }
 }
 

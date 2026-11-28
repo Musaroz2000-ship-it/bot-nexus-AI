@@ -170,9 +170,8 @@ export class AgentService {
 
   private async buildPlanForUser(userId: bigint, goal: string): Promise<AgentPlan> {
     const chat = async (messages: ChatMessage[]) => {
-      const settings = await this.prisma.userSettings.findUnique({ where: { userId } });
-      const model = settings?.agentModel ?? this.core.env.OPENROUTER_AGENT_MODEL;
-      const response = await this.core.ai.chat({
+      const { client, model } = await this.core.aiForUser(userId, 'agent');
+      const response = await client.chat({
         model,
         messages,
         userId,
@@ -189,8 +188,7 @@ export class AgentService {
     plan: AgentPlan,
     steps: AgentStepResult[],
   ): Promise<string> {
-    const settings = await this.prisma.userSettings.findUnique({ where: { userId } });
-    const model = settings?.agentModel ?? this.core.env.OPENROUTER_AGENT_MODEL;
+    const { client, model } = await this.core.aiForUser(userId, 'agent');
 
     const transcriptText = steps
       .map(
@@ -199,7 +197,7 @@ export class AgentService {
       )
       .join('\n');
 
-    if (!this.core.ai.configured) {
+    if (!client.configured) {
       return [
         `Цель: ${plan.goal}`,
         '',
@@ -210,7 +208,7 @@ export class AgentService {
       ].join('\n');
     }
 
-    const response = await this.core.ai.chat({
+    const response = await client.chat({
       model,
       userId,
       module: 'agent',

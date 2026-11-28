@@ -1,6 +1,12 @@
 import type { Context } from 'grammy';
 import type { NexusCore } from '../core/nexus-core.js';
-import { MODEL_CATALOG } from '../ai/model-registry.js';
+import { MODEL_CATALOG, isFreeModel } from '../ai/model-registry.js';
+import {
+  loadUserAccess,
+  canUsePaidModels,
+  clearUserOpenRouterKey,
+} from '../services/user-access.js';
+import { apiKeyMenu } from './menus.js';
 import {
   mainMenu,
   chatMenu,
@@ -58,6 +64,14 @@ export async function handleCallback(ctx: Context, core: NexusCore): Promise<voi
     if (data.startsWith('setmodel:')) {
       const [, kind, modelId] = data.split(':');
       if (!kind || !modelId) return;
+      const access = await loadUserAccess(core.prisma, core.env, user.id);
+      if (!isFreeModel(modelId) && !canUsePaidModels(access)) {
+        await ctx.editMessageText(
+          `🔒 Модель ${modelId} — платная. Доступны: свой ключ OpenRouter (🔑 в настройках), активная подписка или админство.\n\nБесплатные модели помечены «(free)» и работают без ключа.`,
+          { reply_markup: settingsMenu() },
+        );
+        return;
+      }
       await core.prisma.userSettings.upsert({
         where: { userId: user.id },
         create: { userId: user.id, [`${kind}Model`]: modelId },
@@ -199,6 +213,55 @@ export async function handleCallback(ctx: Context, core: NexusCore): Promise<voi
           ].join('\n'),
           { reply_markup: settingsMenu() },
         );
+        return;
+      }
+      case 'settings:key': {
+        const access = await loadUserAccess(core.prisma, core.env, user.id);
+        const lines = [
+          '🔑 Собственный ключ OpenRouter',
+          '',
+          access.hasOwnKey
+            ? `Ключ подключён (${access.keyHint}). Платные модели тарифицируются на ваш ключ OpenRouter.`
+            : 'Ключ не подключён. Без него доступны только бесплатные модели «(free)».',
+          '',
+          'Ключ хранится зашифрованным (AES-256-GCM) и используется только для ваших запросов.',
+        ];
+        if (access.isAdmin)
+          lines.push('', '👑 Вы администратор: платные модели доступны на ключ сервера.');
+        if (access.subscriptionActive && access.subscriptionUntil) {
+          lines.push(
+            '',
+            `💳 Подписка активна до ${access.subscriptionUntil.toLocaleDateString('ru-RU')}.`,
+          );
+        }
+        await ctx.editMessageText(lines.join('\n'), { reply_markup: apiKeyMenu(access.hasOwnKey) });
+        return;
+      }
+      case 'settings:key_add':
+        session.flow = 'settings_key';
+        await ctx.editMessageText(
+          '🔑 Пришлите ваш ключ OpenRouter одним сообщением (формат sk-or-...).\nПолучить: openrouter.ai/keys\nОтмена: /cancel',
+        );
+        return;
+      case 'settings:key_del':
+        await clearUserOpenRouterKey(core.prisma, user.id);
+        await core.audit.record({ userId: user.id, action: 'user.key.removed', severity: 'info' });
+        await ctx.editMessageText('🗑 Ключ удалён. Доступны только бесплатные модели.', {
+          reply_markup: apiKeyMenu(false),
+        });
+        return;
+      case 'settings:sub': {
+        const access = await loadUserAccess(core.prisma, core.env, user.id);
+        const status = access.isAdmin
+          ? '👑 Администратор — полный доступ.'
+          : access.subscriptionActive && access.subscriptionUntil
+            ? `💳 Подписка активна до ${access.subscriptionUntil.toLocaleDateString('ru-RU')}.`
+            : access.hasOwnKey
+              ? '🔑 Работаете на своём ключе — платные модели доступны.'
+              : '🆓 Бесплатный tier: только модели «(free)».\nДля платных моделей добавьте свой ключ OpenRouter (🔑) или оформите подписку у администратора.';
+        await ctx.editMessageText(`💳 Подписка NEXUS AI\n\n${status}`, {
+          reply_markup: settingsMenu(),
+        });
         return;
       }
       default:

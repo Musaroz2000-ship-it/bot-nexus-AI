@@ -86,7 +86,57 @@ export const MODEL_CATALOG: ModelInfo[] = [
     outputPricePerMillion: 0,
     multimodal: false,
   },
+  {
+    id: 'meta-llama/llama-3.3-70b-instruct:free',
+    label: 'Llama 3.3 70B (free)',
+    module: 'chat',
+    contextWindow: 128_000,
+    inputPricePerMillion: 0,
+    outputPricePerMillion: 0,
+    multimodal: false,
+  },
+  {
+    id: 'deepseek/deepseek-chat-v3-0324:free',
+    label: 'DeepSeek V3 0324 (free)',
+    module: 'general',
+    contextWindow: 64_000,
+    inputPricePerMillion: 0,
+    outputPricePerMillion: 0,
+    multimodal: false,
+  },
+  {
+    id: 'qwen/qwen-2.5-coder-32b-instruct:free',
+    label: 'Qwen 2.5 Coder 32B (free)',
+    module: 'dev',
+    contextWindow: 32_000,
+    inputPricePerMillion: 0,
+    outputPricePerMillion: 0,
+    multimodal: false,
+  },
+  {
+    id: 'google/gemini-2.0-flash-exp:free',
+    label: 'Gemini 2.0 Flash (free)',
+    module: 'chat',
+    contextWindow: 1_048_576,
+    inputPricePerMillion: 0,
+    outputPricePerMillion: 0,
+    multimodal: true,
+  },
 ];
+
+export type AiUserModule = 'chat' | 'agent' | 'dev';
+
+export const FREE_MODULE_MODELS: Record<AiUserModule, string> = {
+  chat: 'meta-llama/llama-3.3-70b-instruct:free',
+  agent: 'deepseek/deepseek-chat-v3-0324:free',
+  dev: 'qwen/qwen-2.5-coder-32b-instruct:free',
+};
+
+export function isFreeModel(modelId: string): boolean {
+  if (modelId.endsWith(':free')) return true;
+  const info = findModel(modelId);
+  return info !== undefined && info.inputPricePerMillion === 0 && info.outputPricePerMillion === 0;
+}
 
 export interface ModuleModelSettings {
   chat: string;

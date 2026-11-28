@@ -14,8 +14,7 @@ export class ChatService {
     message: string,
     history: ChatMessage[] = [],
   ): Promise<string> {
-    const settings = await this.core.prisma.userSettings.findUnique({ where: { userId } });
-    const model = settings?.chatModel ?? this.core.env.OPENROUTER_CHAT_MODEL;
+    const { client, model } = await this.core.aiForUser(userId, 'chat');
 
     const messages: ChatMessage[] = [
       { role: 'system', content: SYSTEM_PROMPT },
@@ -23,7 +22,7 @@ export class ChatService {
       { role: 'user', content: message },
     ];
 
-    const response = await this.core.ai.chat({
+    const response = await client.chat({
       model,
       messages,
       userId,

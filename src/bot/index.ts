@@ -7,6 +7,12 @@ import { ensureUser } from './users.js';
 import { emptySession, type NexusSessionData } from './session.js';
 import { NexusError } from '../utils/errors.js';
 import { childLogger } from '../utils/logger.js';
+import {
+  loadUserAccess,
+  saveUserOpenRouterKey,
+  grantSubscription,
+  revokeSubscription,
+} from '../services/user-access.js';
 
 const log = childLogger('bot');
 
@@ -29,6 +35,11 @@ const HELP_TEXT = [
   '/projects — проекты',
   '/settings — настройки',
   '/status — статус системы',
+  '/cancel — отменить текущий ввод',
+  '',
+  'Администратору:',
+  '/grant <telegram_id> <дней> — выдать подписку',
+  '/revoke <telegram_id> — отозвать подписку',
   '',
   '⚠️ Активные проверки — только для целей, на которые у вас есть разрешение.',
 ].join('\n');
@@ -58,10 +69,24 @@ export async function startBot(core: NexusCore): Promise<Bot<NexusBotContext>> {
 
   bot.command('help', (ctx) => ctx.reply(HELP_TEXT));
 
+  bot.command('cancel', async (ctx) => {
+    const session = await sessionOf(ctx);
+    session.flow = null;
+    await ctx.reply('↩️ Ввод отменён.', { reply_markup: mainMenu() });
+  });
+
   bot.command('models', async (ctx) => {
     const userId = (await ensureUser(core.prisma, ctx.from!)).id;
+    const access = await loadUserAccess(core.prisma, core.env, userId);
     const settings = await core.prisma.userSettings.findUnique({ where: { userId } });
     const usage = await core.usage.monthSummary(userId);
+    const tier = access.isAdmin
+      ? '👑 админ (ключ сервера)'
+      : access.hasOwnKey
+        ? `🔑 свой ключ (${access.keyHint})`
+        : access.subscriptionActive
+          ? '💳 подписка (ключ сервера)'
+          : '🆓 бесплатные модели';
     await ctx.reply(
       [
         '🧠 Модели:',
@@ -70,6 +95,7 @@ export async function startBot(core: NexusCore): Promise<Bot<NexusBotContext>> {
         `• DEV: ${settings?.devModel ?? core.env.OPENROUTER_DEV_MODEL}`,
         `• Embeddings: ${core.env.OPENROUTER_EMBEDDING_MODEL}`,
         '',
+        `Тариф: ${tier}`,
         `Расход за месяц: ${formatUsage(usage.totalTokens)} токенов (~$${usage.costUsd.toFixed(4)})`,
         '',
         'Сменить модель: /settings → Модели.',
@@ -112,12 +138,21 @@ export async function startBot(core: NexusCore): Promise<Bot<NexusBotContext>> {
   bot.command('settings', async (ctx) => {
     const userId = (await ensureUser(core.prisma, ctx.from!)).id;
     const settings = await core.prisma.userSettings.findUnique({ where: { userId } });
+    const access = await loadUserAccess(core.prisma, core.env, userId);
     await ctx.reply(
       [
         '⚙️ Настройки:',
         `• Чат: ${settings?.chatModel ?? 'по умолчанию'}`,
         `• Агент: ${settings?.agentModel ?? 'по умолчанию'}`,
         `• DEV: ${settings?.devModel ?? 'по умолчанию'}`,
+        `• Ключ: ${access.hasOwnKey ? access.keyHint : 'нет'}`,
+        `• Подписка: ${
+          access.isAdmin
+            ? 'админ'
+            : access.subscriptionActive && access.subscriptionUntil
+              ? `до ${access.subscriptionUntil.toLocaleDateString('ru-RU')}`
+              : 'нет'
+        }`,
       ].join('\n'),
       {
         reply_markup: {
@@ -125,6 +160,47 @@ export async function startBot(core: NexusCore): Promise<Bot<NexusBotContext>> {
         },
       },
     );
+  });
+
+  bot.command('grant', async (ctx) => {
+    const telegramId = String(ctx.from?.id ?? '');
+    if (!core.isUserAdmin(telegramId)) {
+      await ctx.reply('⛔ Команда доступна только администратору.');
+      return;
+    }
+    const [, target, daysRaw] = ctx.message?.text.split(/\s+/) ?? [];
+    const days = Number(daysRaw ?? '30');
+    if (!target || !Number.isInteger(days) || days <= 0 || days > 3650) {
+      await ctx.reply('ℹ️ Формат: /grant <telegram_id> <дней>, например /grant 123456789 30');
+      return;
+    }
+    const until = await grantSubscription(core.prisma, target, days);
+    await core.audit.record({
+      action: 'subscription.granted',
+      target,
+      severity: 'info',
+    });
+    await ctx.reply(`✅ Подписка для ${target} до ${until.toLocaleDateString('ru-RU')}.`);
+  });
+
+  bot.command('revoke', async (ctx) => {
+    const telegramId = String(ctx.from?.id ?? '');
+    if (!core.isUserAdmin(telegramId)) {
+      await ctx.reply('⛔ Команда доступна только администратору.');
+      return;
+    }
+    const target = ctx.message?.text.split(/\s+/)[1];
+    if (!target) {
+      await ctx.reply('ℹ️ Формат: /revoke <telegram_id>');
+      return;
+    }
+    const revoked = await revokeSubscription(core.prisma, target);
+    await core.audit.record({
+      action: 'subscription.revoked',
+      target,
+      severity: 'warning',
+    });
+    await ctx.reply(revoked ? `✅ Подписка ${target} отозвана.` : `Подписка ${target} не найдена.`);
   });
 
   bot.command('status', async (ctx) => {
@@ -303,6 +379,16 @@ export async function startBot(core: NexusCore): Promise<Bot<NexusBotContext>> {
             reportProgress: async () => undefined,
           });
           await ctx.reply(`🔎 ${result.summary.slice(0, 3500)}`);
+          return;
+        }
+        case 'settings_key': {
+          session.flow = null;
+          const saved = await saveUserOpenRouterKey(core.prisma, core.env, userId, text);
+          await core.audit.record({ userId, action: 'user.key.set', severity: 'info' });
+          await ctx.reply(
+            `✅ Ключ сохранён (${saved.hint}${saved.label ? `, «${saved.label}»` : ''}).\nПлатные модели теперь тарифицируются на ваш ключ OpenRouter.`,
+            { reply_markup: mainMenu() },
+          );
           return;
         }
         default: {

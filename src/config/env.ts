@@ -14,6 +14,12 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().default(''),
   TELEGRAM_ALLOWED_USER_IDS: z.string().default(''),
   TELEGRAM_ADMIN_USER_IDS: z.string().default(''),
+  TELEGRAM_OPEN_ACCESS: z
+    .string()
+    .default('false')
+    .transform((value) => value === 'true' || value === '1'),
+
+  USER_KEYS_SECRET: z.string().default(''),
 
   DATABASE_URL: z.string().default('postgresql://nexus:nexus@localhost:5432/nexus?schema=public'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
@@ -40,7 +46,13 @@ const envSchema = z.object({
     .int()
     .min(1)
     .max(65535)
-    .default(process.env.PORT ? Number(process.env.PORT) : 3000),
+    .default(
+      process.env.PORT
+        ? Number(process.env.PORT)
+        : process.env.SERVER_PORT
+          ? Number(process.env.SERVER_PORT)
+          : 3000,
+    ),
   AUTO_DB_PUSH: z
     .string()
     .default('false')
