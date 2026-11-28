@@ -1,8 +1,8 @@
 # Dependencies
 node_modules/
 
-# Build output
-dist/
+# Build output (dist/ is committed: free PaaS panels have a small disk and
+# must not install dev toolchains to run the bot)
 *.tsbuildinfo
 
 # Environment / secrets
