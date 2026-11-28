@@ -46,7 +46,13 @@ const envSchema = z.object({
     .int()
     .min(1)
     .max(65535)
-    .default(process.env.PORT ? Number(process.env.PORT) : 3000),
+    .default(
+      process.env.PORT
+        ? Number(process.env.PORT)
+        : process.env.SERVER_PORT
+          ? Number(process.env.SERVER_PORT)
+          : 3000,
+    ),
   AUTO_DB_PUSH: z
     .string()
     .default('false')
