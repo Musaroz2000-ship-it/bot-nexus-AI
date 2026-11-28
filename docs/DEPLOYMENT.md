@@ -73,3 +73,45 @@ Cron-пример: `0 3 * * * cd /opt/nexus && ./scripts/backup.sh` (созда�
 - `GET /health` — healthcheck (используется Docker).
 - `GET /status` — модули, счётчики задач.
 - Логи: `docker compose logs -f app` (pino JSON, секреты редактируются).
+
+## Вариант 3 — PaaS-панели с деплоем из GitHub (Kerit Cloud и подобные)
+
+Панели, где вы подключаете GitHub-репозиторий и приложение собирается само.
+
+### Что важно знать
+
+- **Postgres с pgvector обязателен.** У большинства панелей своего Postgres нет — возьмите бесплатный внешний: [Neon](https://neon.tech) или [Supabase](https://supabase.com) (оба поддерживают `vector`; в Supabase включите расширение в разделе Database → Extensions).
+- **Redis необязателен** — без него задачи выполняются inline (медленнее, но работает). Если панель даёт Redis (например, Upstash) — укажите `REDIS_URL`.
+- **Песочница кода (DEV → запуск)** на таких панелях не работает (нет Docker внутри) — модуль корректно откажет. Остальные функции полностью работоспособны.
+- Бот работает через **long polling** — открывать входящие порты для Telegram не нужно. Порт нужен только для healthcheck/API: панель обычно сама задаёт `PORT`.
+
+### Настройки в панели
+
+| Параметр | Значение |
+|---|---|
+| Репозиторий | `Musaroz2000-ship-it/bot-nexus-AI`, ветка `main` |
+| Build command | `npm install && npm run build` |
+| Start command | `npm start` |
+| Node version | 22 |
+
+### Переменные окружения в панели
+
+```
+NODE_ENV=production
+TELEGRAM_BOT_TOKEN=...
+OPENROUTER_API_KEY=...
+DATABASE_URL=postgresql://...   # от Neon/Supabase, обязательно с ?sslmode=require при необходимости
+API_HOST=0.0.0.0
+AUTO_DB_PUSH=true
+TELEGRAM_ALLOWED_USER_IDS=<ваш Telegram ID>
+RATE_LIMIT_PER_MINUTE=30
+```
+
+`AUTO_DB_PUSH=true` — схема БД применится автоматически при первом старте (расширения + `prisma db push` + индексы), вручную запускать `setup-db.sh` не нужно. После первого успешного старта можно отключить.
+
+### Запуск
+
+1. Задайте переменные → нажмите Deploy.
+2. Смотрите логи: дождитесь `telegram bot started` / `api server started`.
+3. Проверьте `https://<ваш-домен>/health` → `{"status":"ok"}`.
+4. Напишите боту `/start` в Telegram.

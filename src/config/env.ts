@@ -35,7 +35,16 @@ const envSchema = z.object({
     .string()
     .default('true')
     .transform((value) => value === 'true' || value === '1'),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  API_PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .default(process.env.PORT ? Number(process.env.PORT) : 3000),
+  AUTO_DB_PUSH: z
+    .string()
+    .default('false')
+    .transform((value) => value === 'true' || value === '1'),
   API_HOST: z.string().default('127.0.0.1'),
   API_TOKEN: z.string().default(''),
 
