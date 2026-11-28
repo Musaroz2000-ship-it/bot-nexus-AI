@@ -1,0 +1,187 @@
+// NEXUS AI — Prisma schema
+// PostgreSQL + pgvector for semantic memory.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           BigInt   @id @default(autoincrement())
+  telegramId   String   @unique @map("telegram_id")
+  username     String?
+  firstName    String?  @map("first_name")
+  languageCode String?  @map("language_code")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  settings  UserSettings?
+  memories  MemoryEntry[]
+  tasks     Task[]
+  projects  Project[]
+  usage     UsageRecord[]
+  auditLogs AuditLog[]
+  agentRuns AgentRun[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  id                BigInt    @id @default(autoincrement())
+  userId            BigInt    @unique @map("user_id")
+  chatModel         String?   @map("chat_model")
+  agentModel        String?   @map("agent_model")
+  devModel          String?   @map("dev_model")
+  embeddingModel    String?   @map("embedding_model")
+  openrouterKeyEnc  String?   @map("openrouter_key_enc")
+  openrouterKeyHint String?   @map("openrouter_key_hint")
+  subscriptionUntil DateTime? @map("subscription_until")
+  tokenLimitMonth   Int       @default(0) @map("token_limit_month")
+  notifications     Boolean   @default(true)
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model MemoryEntry {
+  id         BigInt                       @id @default(autoincrement())
+  userId     BigInt                       @map("user_id")
+  category   String                       @default("general")
+  kind       String                       @default("note")
+  title      String
+  content    String
+  tags       String[]                     @default([])
+  embedding  Unsupported("vector(1536)")?
+  source     String?
+  importance Int                          @default(1)
+  createdAt  DateTime                     @default(now()) @map("created_at")
+  updatedAt  DateTime                     @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, category])
+  @@index([userId, kind])
+  @@map("memory_entries")
+}
+
+model Task {
+  id          BigInt    @id @default(autoincrement())
+  userId      BigInt    @map("user_id")
+  module      String
+  title       String
+  status      String    @default("queued")
+  priority    Int       @default(5)
+  payload     Json      @default("{}")
+  result      Json?
+  error       String?
+  progress    Int       @default(0)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  confirmed   Boolean   @default(false) @map("confirmed")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  startedAt   DateTime? @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps TaskStep[]
+
+  @@index([userId, status])
+  @@index([status, priority])
+  @@map("tasks")
+}
+
+model TaskStep {
+  id        BigInt   @id @default(autoincrement())
+  taskId    BigInt   @map("task_id")
+  index     Int
+  name      String
+  status    String   @default("pending")
+  output    Json?
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, index])
+  @@map("task_steps")
+}
+
+model AgentRun {
+  id         BigInt   @id @default(autoincrement())
+  userId     BigInt   @map("user_id")
+  taskId     BigInt?  @map("task_id")
+  goal       String
+  plan       Json?
+  state      String   @default("planning")
+  transcript Json     @default("[]")
+  iterations Int      @default(0)
+  maxIter    Int      @default(12) @map("max_iter")
+  status     String   @default("active")
+  report     String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("agent_runs")
+}
+
+model Project {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  name      String
+  language  String   @default("typescript")
+  path      String?
+  githubUrl String?  @map("github_url")
+  version   String   @default("0.1.0")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, name])
+  @@map("projects")
+}
+
+model UsageRecord {
+  id               BigInt   @id @default(autoincrement())
+  userId           BigInt   @map("user_id")
+  module           String
+  model            String
+  promptTokens     Int      @map("prompt_tokens")
+  completionTokens Int      @map("completion_tokens")
+  totalTokens      Int      @map("total_tokens")
+  costUsd          Float    @default(0) @map("cost_usd")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("usage_records")
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?  @map("user_id")
+  action    String
+  target    String?
+  details   Json?
+  severity  String   @default("info")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action])
+  @@map("audit_logs")
+}

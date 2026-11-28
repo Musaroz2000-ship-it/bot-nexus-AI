@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../../generated/prisma/index.js';
 import type { Env } from '../config/env.js';
 import { isFreeModel, FREE_MODULE_MODELS, type AiUserModule } from '../ai/model-registry.js';
 import { decryptSecret, encryptSecret, keyHint } from '../security/secret-box.js';

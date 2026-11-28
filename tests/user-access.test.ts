@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../generated/prisma/index.js';
 import type { Env } from '../src/config/env.js';
 import { saveUserOpenRouterKey, validateOpenRouterKey } from '../src/services/user-access.js';
 import { decryptSecret } from '../src/security/secret-box.js';

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '../../generated/prisma/index.js';
 import { loadEnv, adminTelegramIds, allowedTelegramIds } from '../config/env.js';
 import { OpenRouterClient } from '../ai/openrouter-client.js';
 import { UsageTracker } from '../ai/usage-tracker.js';

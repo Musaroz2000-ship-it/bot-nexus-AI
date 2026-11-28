@@ -38,7 +38,7 @@ function fakePrisma() {
     },
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
-  } as unknown as import('@prisma/client').PrismaClient;
+  } as unknown as import('../generated/prisma/index.js').PrismaClient;
 }
 
 function fakeModule(overrides?: Partial<NexusModule>): NexusModule {
