@@ -8,7 +8,8 @@ const log = childLogger('db-bootstrap');
  * `scripts/setup-db.sh` and the Prisma CLI are unavailable):
  *  1. enables pgvector / pg_trgm extensions (best-effort, needs privileges);
  *  2. applies the schema DDL directly (idempotent, matches prisma/schema.prisma);
- *  3. creates the HNSW / GIN indexes (best-effort).
+ *  3. adds any missing columns on existing tables (ALTER ... IF NOT EXISTS);
+ *  4. creates the HNSW / GIN indexes (best-effort).
  */
 export async function bootstrapDatabase(prisma: PrismaClient): Promise<boolean> {
   await tryExtensions(prisma);
@@ -76,6 +77,7 @@ const TABLE_DDL = [
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL
   )`,
+  // NOTE: Prisma field maxAttempts has NO @map, so the DB column must be "maxAttempts" (camelCase).
   `CREATE TABLE IF NOT EXISTS "tasks" (
     "id" BIGSERIAL PRIMARY KEY,
     "user_id" BIGINT NOT NULL,
@@ -88,7 +90,7 @@ const TABLE_DDL = [
     "error" TEXT,
     "progress" INTEGER NOT NULL DEFAULT 0,
     "attempts" INTEGER NOT NULL DEFAULT 0,
-    "max_attempts" INTEGER NOT NULL DEFAULT 3,
+    "maxAttempts" INTEGER NOT NULL DEFAULT 3,
     "confirmed" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
@@ -152,6 +154,49 @@ const TABLE_DDL = [
     "severity" TEXT NOT NULL DEFAULT 'info',
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
+];
+
+/**
+ * Idempotent column additions for tables that already existed from an older DDL.
+ * CREATE TABLE IF NOT EXISTS does not add new columns to existing tables.
+ * Column names and types must match prisma/schema.prisma (including @map).
+ */
+const COLUMN_DDL = [
+  // tasks — critical: Prisma expects camelCase "maxAttempts" (no @map on the field)
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "maxAttempts" INTEGER NOT NULL DEFAULT 3`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "attempts" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "progress" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "confirmed" BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "started_at" TIMESTAMPTZ(3)`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "finished_at" TIMESTAMPTZ(3)`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "result" JSONB`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "error" TEXT`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "payload" JSONB NOT NULL DEFAULT '{}'`,
+  `ALTER TABLE "tasks" ADD COLUMN IF NOT EXISTS "priority" INTEGER NOT NULL DEFAULT 5`,
+  // memory_entries
+  `ALTER TABLE "memory_entries" ADD COLUMN IF NOT EXISTS "category" TEXT NOT NULL DEFAULT 'general'`,
+  `ALTER TABLE "memory_entries" ADD COLUMN IF NOT EXISTS "kind" TEXT NOT NULL DEFAULT 'note'`,
+  `ALTER TABLE "memory_entries" ADD COLUMN IF NOT EXISTS "tags" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]`,
+  `ALTER TABLE "memory_entries" ADD COLUMN IF NOT EXISTS "source" TEXT`,
+  `ALTER TABLE "memory_entries" ADD COLUMN IF NOT EXISTS "importance" INTEGER NOT NULL DEFAULT 1`,
+  // agent_runs
+  `ALTER TABLE "agent_runs" ADD COLUMN IF NOT EXISTS "max_iter" INTEGER NOT NULL DEFAULT 12`,
+  `ALTER TABLE "agent_runs" ADD COLUMN IF NOT EXISTS "iterations" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE "agent_runs" ADD COLUMN IF NOT EXISTS "transcript" JSONB NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE "agent_runs" ADD COLUMN IF NOT EXISTS "plan" JSONB`,
+  `ALTER TABLE "agent_runs" ADD COLUMN IF NOT EXISTS "report" TEXT`,
+  `ALTER TABLE "agent_runs" ADD COLUMN IF NOT EXISTS "task_id" BIGINT`,
+  // user_settings
+  `ALTER TABLE "user_settings" ADD COLUMN IF NOT EXISTS "openrouter_key_enc" TEXT`,
+  `ALTER TABLE "user_settings" ADD COLUMN IF NOT EXISTS "openrouter_key_hint" TEXT`,
+  `ALTER TABLE "user_settings" ADD COLUMN IF NOT EXISTS "subscription_until" TIMESTAMPTZ(3)`,
+  `ALTER TABLE "user_settings" ADD COLUMN IF NOT EXISTS "token_limit_month" INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE "user_settings" ADD COLUMN IF NOT EXISTS "notifications" BOOLEAN NOT NULL DEFAULT true`,
+  // projects
+  `ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "github_url" TEXT`,
+  `ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "path" TEXT`,
+  `ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "version" TEXT NOT NULL DEFAULT '0.1.0'`,
+  `ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "language" TEXT NOT NULL DEFAULT 'typescript'`,
 ];
 
 const FOREIGN_KEY_DDL = [
@@ -220,7 +265,7 @@ const INDEX_DDL = [
 ];
 
 async function applySchema(prisma: PrismaClient): Promise<void> {
-  for (const statement of [...TABLE_DDL, ...FOREIGN_KEY_DDL, ...INDEX_DDL]) {
+  for (const statement of [...TABLE_DDL, ...COLUMN_DDL, ...FOREIGN_KEY_DDL, ...INDEX_DDL]) {
     try {
       await prisma.$executeRawUnsafe(statement);
     } catch (error) {
